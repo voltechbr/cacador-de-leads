@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Caçador de Clientes</title>
+<style>
+:root{--bg:#111113;--p:#19191E;--l:#2c2c34;--t:#F4F1EC;--m:#96949E;--a:#16A085;--ok:#72D6B1;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,sans-serif}
+.w{display:grid;grid-template-columns:190px 1fr;min-height:100vh}nav{border-right:1px solid var(--l);padding:16px}nav h1{font-size:17px;color:var(--a)}
+main{padding:20px;min-width:0}button,input,select,textarea,.b{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--l);border-radius:8px;padding:8px 10px;text-decoration:none}
+button,.b{cursor:pointer;display:inline-block}.go{background:var(--a);color:#111113;border:0;font-weight:600}nav button{display:block;width:100%;text-align:left;margin:4px 0}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:14px}label{color:var(--m);font-size:13px}label>*{width:100%;display:block}
+.k{border-bottom:2px solid var(--l)}.k b{display:block;font-size:24px}
+.r{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--l);cursor:pointer}.s{font-size:22px;font-weight:700;color:var(--a);width:42px}.m{color:var(--m);font-size:13px}
+.bar{height:8px;background:var(--a);border-radius:4px}dialog{background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:12px;width:min(620px,94vw)}textarea{width:100%;height:130px}
+@media(max-width:700px){.w{display:block}nav{border:0;border-bottom:1px solid var(--l)}nav button{display:inline-block;width:auto}}
+@media print{nav,.no{display:none}.w{display:block}body{background:#fff;color:#000}}
+.box{max-width:560px}progress{width:100%;accent-color:var(--a)}.mk{margin:12px 0;border:1px solid var(--l);border-radius:10px;padding:12px;background:var(--p)}.ln{border:1px dashed var(--l);padding:6px;margin:6px 0}.fake{display:inline-block;background:#96949E;color:#111;border-radius:4px;padding:4px 14px}.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--l);border-top-color:var(--a);border-radius:50%;animation:r 1s linear infinite}.ok{font-size:56px;color:var(--ok);animation:pop .6s}@keyframes r{to{transform:rotate(1turn)}}@keyframes pop{from{transform:scale(0)}}
+</style></head><body><div class="w">
+<nav><h1>Caçador de Clientes</h1><button data-v="h">Caçar</button><button data-v="l">Leads</button><button data-v="d">Painel</button><button data-v="a">Consumo da API</button><button data-v="k">Configurações da API</button></nav>
+<main id="v"><h2>O app não iniciou</h2><p>A prévia de arquivos do celular não executa o app. Abra o link publicado (https) no Safari ou no Chrome.</p></main></div><dialog id="dl"></dialog>
+<script>
+const $=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={me:'Márcia',co:'jx.sites',L:{},H:[]};
+try{Object.assign(S,JSON.parse(localStorage.cac||'{}'))}catch{}
+const save=()=>{window.track?.();try{localStorage.cac=JSON.stringify(S)}catch{alert('Não consegui salvar neste navegador. Exporte o CSV.')}};
+const SITE={p:'Verificação pendente',n:'Sem site',y:'Site encontrado',x:'Site com problemas'},ST=['Novo','Contatado','Interessado','Cliente','Descartado'];
+const HI=/odonto|dent|clínic|clinic|estétic|estetic|imobil|constru|móve|move|oficina|academia/i;
+function score(e){let r=[],n=0,a=(p,t)=>{n+=p;r.push(`+${p} ${t}`)};
+ if(e.s=='n')a(30,'sem site (confirmado por você)');if(e.s=='p')a(20,'nenhum site próprio no Google, a confirmar');if(e.s=='x')a(20,'site com problemas');
+ if(e.rt>=4.5)a(15,'nota '+e.rt);else if(e.rt>=4)a(10,'nota '+e.rt);
+ if(e.q>=100)a(20,e.q+' avaliações');else if(e.q>=30)a(12,e.q+' avaliações');else if(e.q>=5)a(6,e.q+' avaliações');
+ if(e.op)a(10,'consta como em funcionamento');HI.test(e.seg+e.cat)?a(15,'segmento de serviço com maior valor'):a(8,'negócio local');
+ if(e.tel)a(5,'telefone disponível');if(e.soc)a(5,'usa rede social no lugar do site');
+ return{n,r,p:n>=80?'Alta':n>=60?'Média':'Baixa'}}
+function msg(e){return `Olá, tudo bem? Sou ${S.me}, da ${S.co}. Encontrei a ${e.nome} no Google${e.q?` (nota ${e.rt}, ${e.q} avaliações)`:''} e ${e.s=='x'?'notei pontos que podem melhorar no site de vocês':'não localizei um site oficial de vocês'}. Trabalho com sites para ${e.seg.toLowerCase()}, para quem pesquisa na região ver os serviços e pedir orçamento. Posso mostrar uma ideia de como ficaria?`}
+const wa=e=>{let d=(e.tel||'').replace(/\D/g,'').replace(/^0/,'');return d.length==11&&d[2]=='9'?'55'+d:''};
+const f=(id,t,v='',x='')=>`<label>${t}<input id="${id}" value="${E(v)}" ${x}></label>`;
+let view='h',F={};
+function render(v=view){view=v;let V=$('#v'),all=Object.values(S.L);
+if(v=='h'){V.innerHTML=`<h2>Caçar clientes</h2><div class="g">${f('seg','Segmento','Clínica odontológica')}${f('bai','Bairro ou região')}${f('cid','Cidade','Curitiba')}${f('uf','Estado','PR')}${f('pais','País','Brasil')}${f('qt','Quantidade (máx. 60)',20,'type="number" min="1" max="60"')}</div><button class="go" id="go">Buscar empresas</button><p id="st" class="m"></p><div id="res"></div><p class="m">${S.H.slice(-5).reverse().map(E).join('<br>')}</p>`;$('#go').onclick=hunt}
+if(v=='l'){V.innerHTML=`<h2>Leads</h2><div class="g no">${f('q','Nome, cidade ou segmento',F.q)}${sel('pr','Prioridade',['Alta','Média','Baixa'])}${sel('si','Site',Object.values(SITE))}${sel('cs','Contato',ST)}${f('mn','Pontuação mínima',F.mn,'type="number"')}${f('nt','Nota mínima',F.nt,'type="number" step="0.1"')}${f('av','Avaliações mínimas',F.av,'type="number"')}${sel('li','Lista',['Favoritos',...new Set(all.map(e=>e.lista).filter(Boolean))])}</div><p class="no"><button id="csv">Exportar CSV (Excel)</button> <button onclick="print()">Salvar PDF</button></p><div id="res"></div>`;
+ V.querySelectorAll('input,select').forEach(i=>i.oninput=()=>{F[i.id]=i.value;list($('#res'),filt())});$('#csv').onclick=csv;list($('#res'),filt())}
+if(v=='d'){let c=g=>all.filter(g).length,K=[['Empresas',c(e=>1)],...Object.entries(SITE).map(([k,t])=>[t,c(e=>e.s==k)]),...['Alta','Média','Baixa'].map(p=>['Prioridade '+p.toLowerCase(),c(e=>score(e).p==p)]),['Contatadas',c(e=>['Contatado','Interessado','Cliente'].includes(e.st))],['Interessadas',c(e=>e.st=='Interessado')],['Clientes',c(e=>e.st=='Cliente')]];
+ V.innerHTML=`<h2>Prospecção em números</h2><div class="g">${K.map(k=>`<div class="k"><b>${k[1]}</b>${k[0]}</div>`).join('')}</div><h3>Funil e prioridade</h3>${K.slice(5).map(k=>`<div class="m">${k[0]}: ${k[1]}<div class="bar" style="width:${k[1]/(all.length||1)*100}%"></div></div>`).join('')}`}}
+const sel=(id,t,o)=>`<label>${t}<select id="${id}"><option value="">Todos</option>${o.map(x=>`<option ${F[id]==x?'selected':''}>${E(x)}</option>`).join('')}</select></label>`;
+const filt=()=>Object.values(S.L).filter(e=>{let s=score(e);return(!F.q||(e.nome+e.end+e.seg).toLowerCase().includes(F.q.toLowerCase()))&&(!F.pr||s.p==F.pr)&&(!F.si||SITE[e.s]==F.si)&&(!F.cs||e.st==F.cs)&&(!F.mn||s.n>=+F.mn)&&(!F.nt||e.rt>=+F.nt)&&(!F.av||e.q>=+F.av)&&(!F.li||(F.li=='Favoritos'?e.fav:e.lista==F.li))});
+function list(el,a){a.sort((x,y)=>score(y).n-score(x).n);el.innerHTML=a.map(e=>{let s=score(e);return`<div class="r" tabindex="0" data-id="${E(e.id)}"><span class="s">${s.n}</span><div>${e.fav?'<i data-i="star"></i> ':''}<b>${E(e.nome)}</b><div class="m">${s.p} prioridade, ${SITE[e.s]}, ${e.st}<br>${E(e.end)}</div></div></div>`}).join('')||'<p class="m">Nenhuma empresa aqui. Faça uma busca ou ajuste os filtros.</p>'}
+let hunt=null;
+function open_(id){let e=S.L[id],s=score(e),d=$('#dl'),a=(u,t)=>/^https?:/.test(u)?`<a class="b" target="_blank" rel="noopener" href="${E(u)}">${t}</a> `:'',g='https://www.google.com/search?q=';
+d.innerHTML=`<h3>${E(e.nome)}</h3><p>${E(e.cat)}<br>${E(e.end)}<br>${E(e.tel)}<br>Nota ${e.rt||'sem'} (${e.q} avaliações)<br><span class="m">${E(e.hr)}</span></p>
+<p>${a(e.maps,'Maps')}${a(e.url,'Site')}${a(e.soc,'Rede social')}${a(g+encodeURIComponent(e.nome+' '+e.end+' site oficial'),'Procurar site')}${a(g+encodeURIComponent(e.nome+' instagram'),'Procurar Instagram')}</p>
+<p><b>${s.n}/100, prioridade ${s.p.toLowerCase()}</b><br>${s.r.join('<br>')}<br><span class="m">Não avaliados: atividade no Instagram e investimento em anúncios.</span></p>
+<p><b>Oportunidade:</b> página própria com serviços, localização e botão de orçamento.<br><b>Argumento:</b> ${e.q>=30?'a reputação no Google já existe; o site ajuda a transformar essa confiança em contato.':'o site apresenta o negócio a quem ainda não o conhece.'}<br><b>Abordagem:</b> ofereça uma prévia antes de falar em preço.</p>
+<div class="g">${sel2('s','Situação do site',SITE,e.s)}${sel2('ct','Contato',Object.fromEntries(ST.map(x=>[x,x])),e.st)}${f('lista','Lista',e.lista||'')}${f('ig','Instagram',e.ig||'')}</div>
+<label><input type="checkbox" id="fav" style="display:inline;width:auto" ${e.fav?'checked':''}> Favorita</label><textarea id="tx">${E(msg(e))}</textarea>
+<p><button id="cp">Copiar (Instagram)</button> ${wa(e)?'<button id="w">Abrir no WhatsApp</button> ':''}<button id="em">Abrir e-mail</button> <button class="go" id="ok">Salvar e fechar</button></p>`;
+d.showModal();$('#cp').onclick=()=>navigator.clipboard.writeText($('#tx').value).then(()=>$('#cp').textContent='Copiado',()=>$('#tx').select());
+if($('#w'))$('#w').onclick=()=>window.open(`https://wa.me/${wa(e)}?text=${encodeURIComponent($('#tx').value)}`);
+$('#em').onclick=()=>location.href=`mailto:?subject=${encodeURIComponent('Um site para a '+e.nome)}&body=${encodeURIComponent($('#tx').value)}`;
+$('#ok').onclick=()=>{let ns=$('#s').value;if(ns!=e.s){e.s=ns;e.ok=1}e.st=$('#ct').value;e.lista=$('#lista').value.trim();e.ig=$('#ig').value.trim();e.fav=$('#fav').checked;save();d.close();view=='h'?($('#res').querySelector(`[data-id="${CSS.escape(id)}"] .s`).textContent=score(e).n):render()}}
+const sel2=(id,t,o,v)=>`<label>${t}<select id="${id}">${Object.entries(o).map(([k,x])=>`<option value="${k}" ${k==v?'selected':''}>${x}</option>`).join('')}</select></label>`;
+function csv(){let c=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'},rows=[['Nome','Categoria','Endereço','Telefone','Instagram','Rede social','Site','Situação','Nota','Avaliações','Horário','Maps','Pontos','Prioridade','Motivos','Contato','Lista'],...filt().map(e=>{let s=score(e);return[e.nome,e.cat,e.end,e.tel,e.ig,e.soc,e.url,SITE[e.s],e.rt,e.q,e.hr,e.maps,s.n,s.p,s.r.join(' | '),e.st,e.lista]})];
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(c).join(';')).join('\n')],{type:'text/csv'}));a.download='leads.csv';a.click()}
+document.onclick=ev=>{let v=ev.target.closest('[data-v]'),r=ev.target.closest('[data-id]');if(v)render(v.dataset.v);if(r)open_(r.dataset.id)};
+document.onkeydown=ev=>{if(ev.key=='Enter'&&ev.target.dataset.id)open_(ev.target.dataset.id)};
+render();
+</script><script>
+// Lista oficial conferida em 29/12/2026: developers.google.com/maps/billing-and-pricing/pricing (USD por 1.000, por faixa mensal)
+const SKU={name:'Places API Text Search Enterprise',id:'E967-44BC-B44D',free:1000,tiers:[[100000,35],[500000,28],[1e6,21],[5e6,10.5],[Infinity,2.63]]};
+const FIELDS=['nextPageToken',...'id,displayName,primaryTypeDisplayName,formattedAddress,nationalPhoneNumber,rating,userRatingCount,websiteUri,googleMapsUri,businessStatus,regularOpeningHours'.split(',').map(f=>'places.'+f)].join(',');
+const usd=n=>n<=SKU.free?0:SKU.tiers.find(t=>n<=t[0])[1]/1000;
+const day=(d,tz)=>new Date(d).toLocaleDateString('sv-SE',{timeZone:tz});
+const month=d=>day(d,'America/Los_Angeles').slice(0,7); // o Google fecha o mês no horário do Pacífico
+const fail=(code,msg,extra)=>Object.assign(Error(msg),{code,extra});
+
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+const api=(()=>{
+ const DB='cacadorApi',KEY='cacadorApiKey',fetchFn=(...a)=>fetch(...a),env={};
+ let db;
+ const load=()=>{db=JSON.parse(localStorage.getItem(DB)||'null')||{cfg:{budget:0,rate:0,tax:0,external:0},calls:[],searches:[],cache:{},invoices:{}};if(!(db.cfg.rate>0))db.cfg.rate=5.68};
+ const save=()=>{try{localStorage.setItem(DB,JSON.stringify(db))}catch{db.cache={};localStorage.setItem(DB,JSON.stringify(db))}};
+ const getKey=()=>{const k=localStorage.getItem(KEY);if(!k)throw fail(400,'Cadastre a chave em Configurações da API.');return k};
+ const setKey=k=>k?localStorage.setItem(KEY,k):localStorage.removeItem(KEY);
+ const monthCalls=()=>db.calls.filter(c=>c.month===month(Date.now()));
+ const spent=()=>monthCalls().reduce((s,c)=>s+c.brl,0);
+ const billable=()=>monthCalls().filter(c=>c.sku===SKU.id&&c.status!=='erro').length+db.cfg.external;
+ const brl=u=>u*db.cfg.rate*(1+db.cfg.tax/100);
+ const cost=n=>{let s=0,b=billable();for(let i=1;i<=n;i++)s+=brl(usd(b+i));return s};
+ const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+ const plan=p=>{
+  const seg=String(p.seg||'').trim(),qt=Math.min(Math.max(+p.qt||20,1),200);
+  if(!seg||!p.cid)throw fail(400,'Informe segmento e cidade.');
+  const areas=String(p.bai||'').split(',').map(x=>x.trim()).filter(Boolean);if(!areas.length)areas.push('');
+  const queries=areas.map(a=>`${seg} em ${[a,p.cid,p.uf,p.pais].filter(Boolean).join(', ')}`);
+  const key=JSON.stringify([queries.map(norm),qt]),hit=db.cache[key],cached=!p.refresh&&hit&&Date.now()-hit.at<30*864e5?hit:null;
+  const max=cached?0:queries.length*3,min=cached?0:Math.min(Math.ceil(qt/20),max);
+  return{seg,cid:String(p.cid).trim(),qt,queries,key,cached,min,max,costMin:cost(min),costMax:cost(max),maxLeads:Math.min(qt,queries.length*60)}};
+ const estimate=p=>{const {key,cached,queries,...e}=plan(p);return{...e,cached:!!cached,sku:SKU.name,fields:FIELDS,available:db.cfg.budget-spent()}};
+ // Verificação e reserva são síncronas (sem await entre elas): buscas simultâneas não furam o orçamento. Rode só UMA instância.
+ function reserve(searchId,override){
+  const n=billable()+1,value=brl(usd(n)),total=spent();
+  if(value>0&&!override&&total+value>db.cfg.budget+1e-9)throw fail(402,'Orçamento mensal atingido. Aumente o limite ou autorize continuar.');
+  const c={id:uid(),searchId,at:new Date().toISOString(),month:month(Date.now()),endpoint:'places:searchText',qty:1,fields:FIELDS,sku:SKU.id,usd:usd(n),rate:db.cfg.rate,tax:db.cfg.tax,brl:value,free:usd(n)===0,override:!!override,status:'reservada'};
+  db.calls.push(c);save();return c}
+ async function google(key,mask,body){const ac=new AbortController(),t=setTimeout(()=>ac.abort(),20000);
+  try{return await fetchFn('https://places.googleapis.com/v1/places:searchText',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':mask},body:JSON.stringify(body),signal:ac.signal})}
+  finally{clearTimeout(t)}}
+ const running=new Set();
+ async function search(p){
+  if(!(db.cfg.rate>0))throw fail(400,'Informe a cotação do dólar em Configurações da API.');
+  const pl=plan(p),log={id:uid(),at:new Date().toISOString(),city:pl.cid,seg:pl.seg,qt:pl.qt,found:0,requests:0,brl:0,ids:[],status:'em andamento'};
+  if(pl.cached){Object.assign(log,{found:pl.cached.places.length,ids:pl.cached.places.map(x=>x.id),status:'cache'});db.searches.push(log);save();return{places:pl.cached.places,search:log}}
+  if(running.has(pl.key))throw fail(409,'Essa mesma busca já está em andamento.');
+  const key=getKey(),got=new Map();running.add(pl.key);db.searches.push(log);
+  try{
+   for(const textQuery of pl.queries){let pageToken,pages=0;
+    do{if(got.size>=pl.qt)break;
+     const c=reserve(log.id,p.override);log.requests++;log.brl+=c.brl;let r,j;
+     try{r=await google(key,FIELDS,{textQuery,languageCode:'pt-BR',pageSize:20,pageToken});j=await r.json()}
+     catch{c.status='incerta';throw fail(502,'Sem resposta do Google; o custo foi mantido por segurança.')}
+     if(!r.ok){log.brl-=c.brl;Object.assign(c,{status:'erro',brl:0,usd:0,http:r.status});throw fail(502,String(j.error?.message||r.status).replaceAll(key,'***'))}
+     c.status='ok';c.results=(j.places||[]).length;
+     for(const x of j.places||[])if(got.size<pl.qt)got.set(x.id,x);
+     pageToken=j.nextPageToken;pages++;save()}while(pageToken&&pages<3)}
+   log.status='concluída';db.cache[pl.key]={at:Date.now(),places:[...got.values()]};
+  }catch(e){log.status=e.code===402?'bloqueada':'falhou';if(!got.size)throw e;log.warning=e.message}
+  finally{log.found=got.size;log.ids=[...got.keys()];running.delete(pl.key);save()}
+  return{places:[...got.values()],search:log}}
+ async function test(){ // só IDs: SKU gratuito
+  const key=getKey(),r=await google(key,'places.id',{textQuery:'padaria em Curitiba',pageSize:1}),j=await r.json();
+  db.calls.push({id:uid(),at:new Date().toISOString(),month:month(Date.now()),endpoint:'places:searchText (teste)',qty:1,fields:'places.id',sku:'635D-A9DD-C520',usd:0,brl:0,free:true,status:r.ok?'ok':'erro'});save();
+  if(r.ok)return{ok:true,msg:'Conexão funcionando: chave aceita e Places API (New) respondendo.'};
+  const m=String(j.error?.message||r.status).replaceAll(key,'***'),all=JSON.stringify(j);
+  return{ok:false,msg:(/BILLING/i.test(all)?'Faturamento não habilitado. ':/SERVICE_DISABLED|has not been used|is disabled/i.test(all)?'Places API (New) não ativada. ':'Falha na conexão. ')+m}}
+ const state=()=>{const now=Date.now(),today=day(now,'America/Sao_Paulo');return{cfg:db.cfg,hasKey:!!localStorage.getItem(KEY),spent:spent(),total:db.calls.length,today:db.calls.filter(c=>day(c.at,'America/Sao_Paulo')===today).length,month:monthCalls().length,freeLeft:Math.max(SKU.free-billable(),0),calls:db.calls.slice(-100),searches:db.searches,monthKey:month(now),invoice:db.invoices[month(now)]??null}};
+ const num=v=>{const n=+v;if(!(n>=0)||!isFinite(n))throw fail(400,'Valor inválido.');return n};
+ const routes={estimate,search,test,
+  config:b=>{for(const k of['budget','rate','tax','external'])if(k in b)db.cfg[k]=num(b[k]);save();return state()},
+  key:b=>{setKey(String(b.key||'').trim());return state()},
+  invoice:b=>{db.invoices[month(Date.now())]=num(b.brl);save();return state()}};
+
+ const run=async(n,b)=>{load();return n==='state'?state():routes[n](b||{})};
+ // uma operação de escrita por vez, mesmo com várias abas abertas
+ return (n,b)=>navigator.locks&&!['state','estimate'].includes(n)?navigator.locks.request(DB,()=>run(n,b)):run(n,b);
+})();
+let C=null;
+const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const load=async()=>C=await api('state');
+if(S.key){api('key',{key:S.key}).then(()=>{delete S.key;save()})}
+const cards=a=>`<div class="g">${a.map(([t,v])=>`<div class="k"><b>${v}</b>${t}</div>`).join('')}</div>`;
+const table=(h,rows)=>`<div style="overflow-x:auto"><table style="width:100%;font-size:13px;text-align:left;white-space:nowrap"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="padding:6px 8px 6px 0">${E(x)}</td>`).join('')}</tr>`).join('')||`<tr><td>Nada registrado ainda.</td></tr>`}</table></div>`;
+const bars=(title,a,fmt=x=>x)=>{const m=Math.max(...a.map(x=>x[1]),1);return`<h3>${title}</h3>${a.map(([t,v])=>`<div class="m" title="${E(t)}: ${fmt(v)}">${E(t)}: ${fmt(v)}<div class="bar" style="width:${v/m*100}%"></div></div>`).join('')||'<p class="m">Sem dados.</p>'}`};
+const pct=()=>C.cfg.budget?C.spent/C.cfg.budget*100:0;
+const alerta=()=>{const p=pct(),n=[100,90,75,50].find(x=>p>=x);return n?`<p role="alert" style="border:1px solid var(--a);border-radius:8px;padding:10px">${n==100?'100% do orçamento: novas chamadas pagas estão bloqueadas.':`Atenção: o consumo passou de ${n}% do orçamento.`}</p>`:''};
+const baseRender=render;
+render=function(v=view){
+ if(!['a','k'].includes(v)){baseRender(v);return}
+ view=v;$('#v').innerHTML='<p class="m">Carregando…</p>';
+ load().then(()=>view==v&&(v=='a'?painel():config())).catch(e=>$('#v').textContent=e.message)};
+let H={};
+function painel(){
+ const ok=C.searches,ids=new Set(ok.flatMap(s=>s.ids)),leads=[...ids].map(i=>S.L[i]).filter(Boolean),total=ok.reduce((s,x)=>s+x.brl,0),monthS=ok.filter(s=>s.at.slice(0,7)==C.monthKey),paid=ok.filter(s=>s.status!='cache');
+ const seen=new Set(),by={city:{},seg:{}};let noSite=0;
+ for(const s of ok)for(const i of s.ids){const e=S.L[i];if(seen.has(i)||!e)continue;seen.add(i);if(e.s=='p'||e.s=='n'){noSite++;for(const k in by)by[k][s[k]]=(by[k][s[k]]||0)+1}}
+ const rank=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,6);
+ $('#v').innerHTML=`<h2>Consumo da API</h2>${alerta()}
+ ${cards([['Requisições no total',C.total],['Hoje',C.today],['Neste mês',C.month],['Custo estimado do mês',R(C.spent)],['Custo médio por pesquisa',R(paid.length?total/paid.length:0)],['Empresas encontradas',ids.size],['Custo médio por lead',R(ids.size?total/ids.size:0)],['Orçamento mensal',R(C.cfg.budget)],['Saldo',R(Math.max(C.cfg.budget-C.spent,0))],['Orçamento usado',pct().toFixed(0)+'%'],['Chamadas grátis restantes',C.freeLeft]])}
+ <progress max="100" value="${Math.min(pct(),100)}" style="width:100%;accent-color:var(--a)"></progress>
+ <p class="m">Valores estimados, não são a fatura do Google. ${C.invoice==null?'':`Cobrado informado neste mês: ${R(C.invoice)} (diferença ${R(C.invoice-C.spent)}).`}</p>
+ <div class="g">${f('inv','Valor cobrado no Google Cloud neste mês (R$)',C.invoice??'','type="number" min="0" step="0.01"')}<button id="si">Salvar valor cobrado</button></div>
+ <h3>Eficiência</h3>${cards([['Sem site próprio (inclui a confirmar)',noSite],['Alta prioridade',leads.filter(e=>score(e).p=='Alta').length],['Gasto estimado total',R(total)]])}
+ ${bars('Cidades com mais leads sem site',rank(by.city))}${bars('Segmentos com mais leads sem site',rank(by.seg))}${bars('Custo por pesquisa (últimas 8)',ok.slice(-8).map(s=>[s.seg+', '+s.city,s.brl]),R)}
+ <h3>Histórico de pesquisas (${monthS.length} neste mês)</h3><div class="g">${f('de','De',H.de,'type="date"')}${f('ate','Até',H.ate,'type="date"')}${f('hc','Cidade',H.hc)}${f('hs','Segmento',H.hs)}</div><div id="hist"></div>
+ <h3>Últimas chamadas à API</h3>${table(['Data e hora','Endpoint','Qtd.','SKU','Cobrança','Estimado','Resultado','Campos'],C.calls.slice().reverse().map(c=>[new Date(c.at).toLocaleString('pt-BR'),c.endpoint,c.qty,c.sku,c.free?'grátis':'paga (estimada)',R(c.brl),c.status,c.fields]))}`;
+ const hist=()=>{const has=(a,b)=>a.toLowerCase().includes((b||'').toLowerCase()),d=s=>new Date(s.at).toLocaleDateString('sv-SE');$('#hist').innerHTML=table(['Data e hora','Cidade','Segmento','Pedidas','Encontradas','Requisições','Custo est.','Status'],ok.filter(s=>(!H.de||d(s)>=H.de)&&(!H.ate||d(s)<=H.ate)&&has(s.city,H.hc)&&has(s.seg,H.hs)).reverse().map(s=>[new Date(s.at).toLocaleString('pt-BR'),s.city,s.seg,s.qt,s.found,s.requests,R(s.brl),s.status]))};
+ for(const i of['de','ate','hc','hs'])$('#'+i).oninput=e=>{H[i]=e.target.value;hist()};hist();
+ $('#si').onclick=()=>api('invoice',{brl:$('#inv').value}).then(()=>render('a'),e=>alert(e.message))}
+function config(){
+ $('#v').innerHTML=`<h2>Configurações da API</h2><p class="m">${C.hasKey?'Chave salva neste navegador.':'Nenhuma chave cadastrada.'}</p>
+ <div class="g">${f('key','Nova chave (substitui a atual)','','type="password" autocomplete="off"')}${f('budget','Orçamento mensal (R$)',C.cfg.budget,'inputmode="decimal"')}${f('rate','Cotação do dólar (R$; 5,68 em 29/12/2026)',C.cfg.rate||'','inputmode="decimal"')}${f('tax','Impostos sobre a fatura (%)',C.cfg.tax,'inputmode="decimal"')}${f('external','Chamadas Enterprise feitas fora daqui neste mês',C.cfg.external,'type="number" min="0"')}${f('me','Seu nome',S.me)}${f('co','Sua empresa',S.co)}</div>
+ <button class="go" id="sv">Salvar</button> <button id="tk">Testar conexão</button> <button id="rm">Desconectar API</button> <button id="wz">Abrir assistente</button><p id="msg" class="m" role="status"></p>`;
+ const say=t=>$('#msg').textContent=t,run=fn=>()=>fn().catch(e=>say(e.message));
+ $('#sv').onclick=run(async()=>{S.me=$('#me').value;S.co=$('#co').value;save();const b={};for(const k of['budget','rate','tax','external'])b[k]=$('#'+k).value.trim().replace(',','.')||0;await api('config',b);if($('#key').value)await connect($('#key').value.trim());$('#key').value='';say('Configurações salvas.')});
+ $('#wz').onclick=()=>wizard(ME.step);
+ $('#tk').onclick=run(async()=>{say('Testando…');say((await api('test',{})).msg)});
+ $('#rm').onclick=run(async()=>{if(confirm('Remover a chave salva?')){await api('key',{key:''});render('k')}})}
+hunt=async function(){
+ const p={};for(const i of['seg','bai','cid','uf','pais','qt'])p[i]=$('#'+i).value.trim();
+ const st=$('#st'),btn=$('#go'),d=$('#dl');btn.disabled=true;
+ try{
+  const [e]=await Promise.all([api('estimate',p),load()]),over=e.costMax>0&&C.spent+e.costMax>C.cfg.budget;
+  d.innerHTML=`<h3>Confirmar pesquisa</h3><p>${e.cached?'Resultado já em cache: nenhuma chamada nova e custo zero.':`Requisições: de ${e.min} a ${e.max}<br>Serviço: ${e.sku}<br>Custo estimado: ${R(e.costMin)}; teto ${R(e.costMax)}`}<br>Orçamento disponível: ${R(Math.max(e.available,0))}<br>Leads: até ${e.maxLeads} (o Google pode retornar menos)</p>
+  <p class="m">Cada consulta traz no máximo 60 empresas. Para pedir mais, separe vários bairros por vírgula.</p>
+  ${over?'<label><input type="checkbox" id="ov" style="display:inline;width:auto"> Autorizo ultrapassar o orçamento nesta pesquisa</label>':''}<p><button class="go" id="yes">Confirmar pesquisa</button> <button id="no">Cancelar pesquisa</button></p>`;
+  d.showModal();
+  const yes=await new Promise(res=>{$('#yes').onclick=()=>{p.override=!!$('#ov')?.checked;d.close();res(true)};$('#no').onclick=()=>d.close();d.addEventListener('close',()=>res(false),{once:true})});
+  if(!yes)return;
+  st.textContent='Buscando…';
+  const {places,search}=await api('search',p);
+  const out=places.map(x=>{const u=x.websiteUri||'',soc=/instagram\.|facebook\.|wa\.me|whatsapp\.|linktr\.ee|ifood\./i.test(u),old=S.L[x.id]||{st:'Novo'};
+   return S.L[x.id]={...old,id:x.id,seg:p.seg,nome:x.displayName?.text||'',cat:x.primaryTypeDisplayName?.text||'',end:x.formattedAddress||'',tel:x.nationalPhoneNumber||'',rt:x.rating||0,q:x.userRatingCount||0,soc:soc?u:'',url:soc?'':u,maps:x.googleMapsUri||'',op:x.businessStatus=='OPERATIONAL',hr:(x.regularOpeningHours?.weekdayDescriptions||[]).join('; '),s:old.ok?old.s:u&&!soc?(u.startsWith('http:')?'x':'y'):'p'}});
+  save();await load();
+  const top=out.filter(x=>x.s!='y'&&x.op).sort((a,b)=>score(b).n-score(a).n).slice(0,20);
+  st.textContent=`${out.length} encontradas, custo estimado ${R(search.brl)}. ${search.warning||''} Abaixo, as ${top.length} melhores oportunidades.`;list($('#res'),top);
+ }catch(e){st.textContent='A busca não foi concluída: '+e.message}
+ finally{btn.disabled=false}};
+</script><script>
+let ME={step:S.step||0,project:S.project||'',connectedAt:S.connectedAt},step=0;
+let bloqueado=false;
+document.addEventListener('securitypolicyviolation',e=>{if(String(e.blockedURI).includes('googleapis'))bloqueado=true});
+async function motivo(e){await new Promise(r=>setTimeout(r,100));
+ if(bloqueado)return'Este visualizador bloqueia a conexão com o Google. Publique o arquivo em um endereço https e abra no Safari ou Chrome.';
+ if(!navigator.onLine)return'O aparelho está sem internet.';
+ if(e.name==='AbortError')return'O Google não respondeu em 20 segundos. Tente de novo.';
+ return`A conexão foi interrompida antes da resposta do Google. Abra o app por um endereço https no Safari ou Chrome, sem bloqueador de anúncios. Detalhe técnico: ${e.name}: ${e.message} (aberto em ${location.protocol})`}
+async function connect(key){
+ if(!/^[\w-]{30,100}$/.test(key))throw Error('Isso não parece uma chave do Google. Confira se copiou inteira.');
+ const old=localStorage.getItem('cacadorApiKey');await api('key',{key});let r;
+ try{r=await api('test',{})}catch(e){r={ok:false,msg:await motivo(e)}}
+ if(!r.ok){await api('key',{key:old||''});throw Error(r.msg)}
+ ME.connectedAt=S.connectedAt=new Date().toISOString();save()}
+const L='https://console.cloud.google.com/';
+const mock=(bar,lines,btn)=>`<figure class="mk" aria-label="Ilustração da tela do Google Cloud"><div class="m">Google Cloud › ${bar}</div>${lines.map(x=>`<div class="ln">${x}</div>`).join('')}<span class="fake">${btn}</span><figcaption class="m">Ilustração. A tela real pode mudar.</figcaption></figure>`;
+const STEPS=[
+ ['Projeto e faturamento','Aqui o Google pede endereço e cartão. Esses dados vão direto para o Google, não para esta plataforma.','ABRIR FATURAMENTO DO GOOGLE','billing',['Entre com sua conta Google.','Crie a conta de faturamento (se pedir, crie também um projeto).','Recomendado: crie um alerta de orçamento. Ele avisa, mas não bloqueia cobranças.'],'','Pronto, próximo'],
+ ['Ativar e copiar a chave','Ative o serviço de busca e crie sua chave.','1. ATIVAR PLACES API','apis/library/places.googleapis.com',['Toque em Ativar.','Depois abra <a style="color:var(--a)" target="_blank" rel="noopener" href="https://console.cloud.google.com/google/maps-apis/credentials">Chaves e credenciais</a>.','Toque em Criar credenciais e em Chave de API.','Em Restrições de API, marque só Places API (New). Deixe a restrição de aplicativo em Nenhum.','Copie a chave e não compartilhe.'],'','Já copiei a chave']];
+function welcome(){$('#v').innerHTML=`<div class="box"><h2>Conecte sua Google Places API.</h2>
+<div class="mk"><h3>Testar sem cartão</h3><p>Chave de demonstração do Google: sem cartão e sem cobrança, com limite diário. É só para teste, não para uso comercial contínuo.</p><ol><li>Toque no botão, entre com sua conta Google e aceite os termos.</li><li>Copie a chave que aparecer.</li></ol><p><a class="b go" target="_blank" rel="noopener" href="https://console.cloud.google.com/google/maps-hosted/tos">PEGAR CHAVE GRÁTIS</a> <button id="demo">Colar minha chave</button></p></div>
+<div class="mk"><h3>Uso real</h3><p>Para trabalhar de verdade, o Google exige faturamento com cartão.</p><button id="start">Configurar em 3 etapas</button></div><p class="m">A chave fica salva somente neste navegador.</p></div>`;$('#start').onclick=()=>wizard(0);$('#demo').onclick=()=>wizard(STEPS.length)}
+function wizard(n){view='w';n=Math.min(n,STEPS.length);step=n;const s=STEPS[n];S.step=n;S.project=ME.project;save();
+ const head=`<div class="box"><p class="m">Etapa ${n+1} de ${STEPS.length+1}</p><progress max="${STEPS.length+1}" value="${n+1}"></progress>`,back=n?'<button id="bk">Voltar</button> ':'';
+ if(s){$('#v').innerHTML=`${head}<h2>${s[0]}</h2><p>${s[1]}</p><p><a class="b go" target="_blank" rel="noopener" href="${L+s[3]}">${s[2]}</a></p><ol>${s[4].map(x=>`<li>${x}</li>`).join('')}</ol>${s[5]}<p>${back}<button class="go" id="nx">${s[6]}</button></p></div>`;
+  $('#nx').onclick=()=>{if($('#pj'))ME.project=$('#pj').value.trim();wizard(n+1)}}
+ else{$('#v').innerHTML=`${head}<h2>Conectar API</h2>${f('gk','COLE SUA GOOGLE PLACES API KEY','','type="password" autocomplete="off" spellcheck="false"')}<p><button id="eye">Mostrar</button> ${back}<button class="go" id="con">CONECTAR API</button></p><p id="msg" role="alert"></p></div>`;
+  $('#eye').onclick=()=>{const i=$('#gk'),h=i.type=='password';i.type=h?'text':'password';$('#eye').textContent=h?'Ocultar':'Mostrar'};
+  $('#con').onclick=async()=>{const b=$('#con'),m=$('#msg');b.disabled=true;m.innerHTML='<span class="spin"></span> Testando com o Google…';
+   try{await connect($('#gk').value.trim());success()}catch(e){m.textContent=e.message;b.disabled=false}}}
+ if(n)$('#bk').onclick=()=>wizard(n-1)}
+function success(){view='w';$('#v').innerHTML=`<div class="box"><div class="ok"><i data-i="check"></i></div><h2>Google Places conectado com sucesso!</h2><p>Sua plataforma está pronta para encontrar empresas e identificar novas oportunidades comerciais.</p><p>Status: <b>Conectado</b><br>Data: ${new Date(ME.connectedAt).toLocaleString('pt-BR')}<br>Projeto: ${E(ME.project||'não informado')}</p><button class="go" id="run">COMEÇAR A PROSPECTAR</button></div>`;$('#run').onclick=()=>render('h')}
+const appRender=render;
+render=function(v=view){if(v=='w')v='h';if(v=='h'&&!localStorage.getItem('cacadorApiKey')){view='h';return welcome()}appRender(v)};
+render(view);
+</script><style>
+:root{--ease:cubic-bezier(.2,.8,.2,1)}
+body{background:radial-gradient(900px 500px at 85% -10%,#19191E 0,transparent 60%),var(--bg);background-attachment:fixed}
+nav{background:#19191E;backdrop-filter:blur(12px);position:sticky;top:0;align-self:start;height:100vh;z-index:5}
+nav button{position:relative;background:transparent;border-color:transparent;z-index:1}nav button.on{color:var(--a)}
+#ind{position:absolute;left:0;top:0;border-radius:8px;background:#16A0851c;border:1px solid #16A08566;transition:.35s var(--ease);pointer-events:none}
+button,.b{transition:transform .18s var(--ease),border-color .18s,box-shadow .18s}
+button:hover,.b:hover{border-color:var(--a);box-shadow:0 6px 20px #16A08522}button:active,.b:active{transform:scale(.96)}
+input,select,textarea{transition:border-color .2s,box-shadow .2s}input:focus,select:focus,textarea:focus{outline:0;border-color:var(--a);box-shadow:0 0 0 4px #16A08530}
+.k{background:linear-gradient(160deg,#19191E,#19191E);border:1px solid var(--l);border-radius:12px;padding:12px;transition:border-color .2s}.k:hover{border-color:var(--a)}
+.r{padding:12px;border-radius:10px;transition:background .2s,transform .2s var(--ease)}.r:hover{background:var(--p);transform:translateX(4px)}
+.r.hi{box-shadow:inset 3px 0 var(--a);background:linear-gradient(90deg,#16A08514,transparent)}
+.w2{display:inline-block;overflow:hidden;vertical-align:top}.w2>span{display:inline-block}
+#prog{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--a),#72D6B1);z-index:20}
+.load{height:4px;margin:8px 0;border-radius:4px;background:linear-gradient(90deg,var(--l) 30%,var(--a) 50%,var(--l) 70%);background-size:300% 100%;animation:sw 1.4s linear infinite}@keyframes sw{from{background-position:100% 0}to{background-position:0 0}}
+dialog[open]{animation:dg .35s var(--ease)}dialog::backdrop{background:#05081099;backdrop-filter:blur(6px)}@keyframes dg{from{opacity:0;transform:translateY(24px) scale(.97)}}
+#story{margin:48px 0;padding:24px 0;min-height:70vh}#story h3{font-size:26px;margin:0 0 16px}
+.stp{border:1px solid var(--l);border-radius:14px;padding:16px;margin:10px 0;background:#19191E;max-width:560px}.stp b{color:var(--a)}
+#line{height:3px;background:var(--a);transform-origin:left;max-width:560px}
+@media(max-width:700px){nav{position:static;height:auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div id="prog" class="no" aria-hidden="true"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+<script>
+(()=>{
+if(!window.gsap||!window.ScrollTrigger)return; // sem a biblioteca, o app segue normal
+gsap.registerPlugin(ScrollTrigger);
+const V=document.getElementById('v'),N=document.querySelector('nav'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,fine=matchMedia('(pointer:fine)').matches;
+const ind=document.createElement('i');ind.id='ind';N.append(ind);
+const mark=()=>{let k=view=='w'?'h':view;N.querySelectorAll('button').forEach(b=>{const on=b.dataset.v==k;b.classList.toggle('on',on);on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');if(on)Object.assign(ind.style,{width:b.offsetWidth+'px',height:b.offsetHeight+'px',transform:`translate(${b.offsetLeft}px,${b.offsetTop}px)`})})};
+addEventListener('resize',mark);
+const rows=el=>{el.querySelectorAll('.r').forEach(r=>r.classList.toggle('hi',+r.querySelector('.s').textContent>=80));if(!calm)gsap.from(el.querySelectorAll('.r'),{y:24,opacity:0,duration:.45,stagger:{amount:.6},ease:'power3.out',clearProps:'all'});ScrollTrigger.refresh()};
+let ctx;
+function page(){
+ ctx?.revert();mark();
+ if((view=='h'||view=='w')&&V.querySelector('#go,#start')&&!V.querySelector('#story'))V.insertAdjacentHTML('beforeend',`<section id="story" class="no"><h3>Como a busca funciona</h3><div id="line"></div>${[['Você define o alvo','Segmento, bairro e cidade.'],['Você confirma o custo','A estimativa aparece antes de qualquer chamada.'],['O Google responde','As empresas reais entram na sua lista.'],['Você prioriza','Cada lead recebe pontuação, com os motivos.']].map(([a,b])=>`<div class="stp"><b>${a}</b><br>${b}</div>`).join('')}</section>`);
+ if(calm)return;
+ ctx=gsap.context(()=>{
+  gsap.from(V,{opacity:0,filter:'blur(8px)',duration:.4,clearProps:'all'});
+  const h=V.querySelector('h2');
+  if(h){h.setAttribute('aria-label',h.textContent);h.innerHTML=h.textContent.split(' ').map(w=>`<span class="w2" aria-hidden="true"><span>${E(w)}</span></span>`).join(' ');gsap.from(h.querySelectorAll('.w2>span'),{yPercent:110,duration:.6,stagger:.06,ease:'power4.out'})}
+  gsap.from(V.querySelectorAll('.g>*,.mk'),{y:18,opacity:0,duration:.45,stagger:{amount:.35},ease:'power3.out',clearProps:'all'});
+  V.querySelectorAll('.k b').forEach(b=>{const t=b.textContent,n=+t;if(!(n>0)||!Number.isInteger(n))return;const o={n:0};gsap.to(o,{n,duration:.9,ease:'power2.out',onUpdate:()=>b.textContent=Math.round(o.n),onComplete:()=>b.textContent=t})});
+  V.querySelectorAll('.bar').forEach(b=>gsap.from(b,{scaleX:0,transformOrigin:'left',ease:'none',scrollTrigger:{trigger:b,start:'top 100%',end:'top 75%',scrub:.5}}));
+  const s=V.querySelector('#story');
+  if(s){const st=s.querySelectorAll('.stp');
+   gsap.matchMedia().add({big:'not all',small:'all'},c=>{
+    if(c.conditions.big){const tl=gsap.timeline({scrollTrigger:{trigger:s,start:'top top',end:'+=1200',pin:true,scrub:.6}});tl.from('#line',{scaleX:0,duration:4,ease:'none'},0);st.forEach((x,i)=>tl.from(x,{x:60,opacity:.12,duration:1},i))}
+    else{gsap.from('#line',{scaleX:0,scrollTrigger:{trigger:s,start:'top 80%',end:'bottom 90%',scrub:true}});st.forEach(x=>gsap.from(x,{y:40,opacity:0,clipPath:'inset(0 0 100% 0)',scrollTrigger:{trigger:x,start:'top 92%',toggleActions:'play none none reverse'}}))}})}
+ });
+ V.querySelectorAll('#res').forEach(rows);
+}
+const mo=new MutationObserver(ms=>{
+ if(ms.some(m=>m.target===V&&[...m.addedNodes].some(n=>n.id!='story'&&!n.classList?.contains('pin-spacer')))){page();mo.takeRecords()}
+ else for(const m of ms){if(m.target.id=='res')rows(m.target);
+  if(m.target.id=='st'){const t=m.target;t.previousElementSibling?.classList.contains('load')&&t.previousElementSibling.remove();if(t.textContent=='Buscando…')t.insertAdjacentHTML('beforebegin','<div class="load"></div>')}}
+});mo.observe(V,{childList:true,subtree:true});
+gsap.to('#prog',{scaleX:1,ease:'none',scrollTrigger:{start:0,end:'max',scrub:.3}});
+document.getElementById('dl').setAttribute('data-lenis-prevent','');
+if(!calm&&fine&&window.Lenis){const l=new Lenis({lerp:.14});l.on('scroll',ScrollTrigger.update);gsap.ticker.add(t=>l.raf(t*1000));gsap.ticker.lagSmoothing(0)}
+if(!calm&&fine){let el;document.addEventListener('pointermove',e=>{const t=e.target.closest?.('.nada');if(el&&el!=t)gsap.to(el,{x:0,y:0,rotateX:0,rotateY:0,duration:.3});el=t;if(!t)return;const r=t.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;gsap.to(t,t.matches('.go')?{x:x*8,y:y*6,duration:.25}:{rotateY:x*7,rotateX:-y*7,transformPerspective:600,duration:.25})},{passive:true})}
+page();
+})();
+</script>
+<style>
+#in{position:fixed;inset:0;z-index:30;background:radial-gradient(700px 500px at 50% 0,#19191E,var(--bg) 70%);display:grid;place-items:center;padding:24px;overflow:auto}
+#in form{width:min(380px,100%);display:grid;gap:14px;text-align:center}#in h1{margin:0;font-size:30px;line-height:1.2}#in input{width:100%;text-align:center;padding:14px}#in button{padding:14px}
+.ch{display:flex;gap:8px;align-items:flex-end;height:200px;margin:12px 0 20px}.ch div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;text-align:center;font-size:11px;color:var(--m);min-width:0}.ch i{display:block;background:linear-gradient(var(--a),#72D6B1);border-radius:6px 6px 0 0}
+</style>
+<style>
+.hero{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.hero b{font-size:clamp(34px,7vw,54px);line-height:1.1;font-variant-numeric:tabular-nums}
+.up{color:var(--ok)}.dn{color:#E77D72}.card{background:#19191E;border:1px solid var(--l);border-radius:16px;padding:14px;margin:12px 0}
+#ch svg{width:100%;height:240px;display:block;touch-action:pan-y}.draw{stroke-dasharray:1;animation:dr .9s var(--ease)}@keyframes dr{from{stroke-dashoffset:1}}
+.tr{background:#222228;border-radius:6px;height:10px;margin:4px 0 10px;overflow:hidden}.tr i{display:block;height:100%;background:var(--a);animation:gw .8s var(--ease)}@keyframes gw{from{width:0}}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg .on{background:var(--a);color:#111113}
+</style>
+<script>
+(()=>{
+const N=s=>Date.parse(s)/864e5,I=n=>new Date(n*864e5).toISOString().slice(0,10),hoje=()=>new Date().toLocaleDateString('sv-SE'),br=s=>s.split('-').reverse().join('/');
+const num=t=>{t=t.replace(/[R$\s]/g,'');if(t.includes(',')||/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'').replace(',','.');return Math.round(t*100)/100};
+S.vendas||=[];S.vendas.forEach(x=>{x.id||=uid();x.status||='concluida'});S.log||=[];S.metas||={};
+const log=t=>{S.log.unshift({em:Date.now(),t});S.log.length=Math.min(S.log.length,100)};
+const snap=Object.fromEntries(Object.values(S.L).map(e=>[e.id,e.st]));
+window.track=()=>{for(const e of Object.values(S.L)){const t=!(e.id in snap)?'Nova empresa encontrada':snap[e.id]!=e.st&&{Contatado:'Empresa contatada',Interessado:'Cliente interessado',Cliente:'Lead marcado como cliente',Novo:'Lead voltou para novo',Descartado:'Lead descartado'}[e.st];if(t)log(t+': '+e.nome);snap[e.id]=e.st}};
+const ok=()=>S.vendas.filter(x=>x.status!='cancelada'),sum=a=>a.reduce((s,x)=>s+x.valor,0);
+let P='30',G='d',M='v',de='',ate='';
+function range(){const b=N(hoje()),h=hoje();let a=P=='m'?N(h.slice(0,8)+'01'):P=='y'?N(h.slice(0,4)+'-01-01'):b-(+P-1);if(P=='c'){a=N(de||h);let z=N(ate||h);if(a>z)[a,z]=[z,a];return[Math.max(a,z-3660),z]}return[a,b]}
+const key=n=>{const s=I(n);return G=='d'?s:G=='w'?I(n-(n+3)%7):G=='m'?s.slice(0,7):s.slice(0,4)};
+const lbl=k=>k.length==10?br(k).slice(0,5):k.split('-').reverse().join('/');
+function stats(a,b){const t=ok(),v=t.filter(x=>N(x.data)>=a&&N(x.data)<=b),first={};for(const x of t)if(x.lead&&(!first[x.lead]||x.data<first[x.lead]))first[x.lead]=x.data;
+ return[sum(v),v.length,v.length?sum(v)/v.length:0,Object.values(first).filter(d=>N(d)>=a&&N(d)<=b).length]}
+const delta=(c,p)=>!p?'<span class="m">sem base anterior</span>':`<span class="${c>=p?'up':'dn'}">${c>=p?'+':'−'} ${Math.abs((c-p)/p*100).toFixed(0)}%</span> <span class="m">vs. período anterior</span>`;
+function count(el){const n=+el.dataset.n,money=el.dataset.m,fmt=v=>money?R(v):Math.round(v);if(matchMedia('(prefers-reduced-motion:reduce)').matches){el.textContent=fmt(n);return}let t0;const step=t=>{t0??=t;const k=Math.min((t-t0)/700,1);el.textContent=fmt(n*(1-(1-k)**3));if(k<1)requestAnimationFrame(step)};el.textContent=fmt(0);requestAnimationFrame(step)}
+function chart(a,b){const len=b-a+1,B=new Map(),t=ok(),val=d=>{const v=t.filter(x=>x.data==I(d));return M=='v'?sum(v):v.length};
+ for(let d=a;d<=b;d++){const k=key(d),o=B.get(k)||[0,0];o[0]+=val(d);o[1]+=val(d-len);B.set(k,o)}
+ const K=[...B],W=Math.max($('#ch').clientWidth,280),max=Math.max(1,...K.flatMap(k=>k[1])),X=i=>K.length>1?58+i*(W-64)/(K.length-1):W/2,Y=v=>200-v/max*185,path=j=>K.map((k,i)=>(i?'L':'M')+X(i)+' '+Y(k[1][j])).join('');
+ $('#ch').innerHTML=`<svg viewBox="0 0 ${W} 225" role="img" aria-label="Evolução no período comparada ao anterior"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#16A085" stop-opacity=".35"/><stop offset="1" stop-color="#16A085" stop-opacity="0"/></linearGradient></defs>
+ ${[0,.5,1].map(q=>`<line x1="58" x2="${W}" y1="${Y(max*q)}" y2="${Y(max*q)}" stroke="#2c2c34"/><text x="0" y="${Y(max*q)+4}" fill="#96949E" font-size="10">${M=='v'?'R$ ':''}${new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1}).format(max*q)}</text>`).join('')}<path d="${path(1)}" fill="none" stroke="#96949E" opacity=".4"/><path d="${path(0)}L${X(K.length-1)} 200L${X(0)} 200Z" fill="url(#gr)"/><path class="draw" pathLength="1" d="${path(0)}" fill="none" stroke="#16A085" stroke-width="1.75"/><circle id="dot" r="4" fill="#16A085" cx="${X(K.length-1)}" cy="${Y(K.at(-1)[1][0])}"/>
+ <g fill="#96949E" font-size="11"><text x="58" y="220">${lbl(K[0][0])}</text><text x="${W}" y="220" text-anchor="end">${lbl(K.at(-1)[0])}</text></g></svg><p class="m" id="tip" role="status">Toque no gráfico para ver os valores. Linha cinza: período anterior.</p>`;
+ const s=$('#ch svg'),f=v=>M=='v'?R(v):v+' venda(s)';s.onpointermove=s.onpointerdown=e=>{const r=s.getBoundingClientRect(),i=Math.max(0,Math.min(K.length-1,Math.round(((e.clientX-r.left)*W/r.width-58)/(W-64)*(K.length-1)))),[k,[c,p]]=K[i];$('#dot').setAttribute('cx',X(i));$('#dot').setAttribute('cy',Y(c));$('#tip').textContent=`${lbl(k)}: ${f(c)} (anterior: ${f(p)})`}}
+const seg=(n,cur,o)=>`<div class="seg">${o.map(([k,t])=>`<button data-${n}="${k}" class="${k==cur?'on':''}" aria-pressed="${k==cur}">${t}</button>`).join('')}</div>`;
+function dash(){const D=$('#dash'),[a,b]=range(),len=b-a+1,c=stats(a,b),p=stats(a-len,a-1),L=Object.values(S.L),sold=new Set(ok().map(x=>x.lead).filter(Boolean));
+ const month=(()=>{const x=ok().filter(v=>v.data.startsWith(hoje().slice(0,7)));return[sum(x),x.length,stats(N(hoje().slice(0,8)+'01'),N(hoje()))[3]]})();
+ const fun=[['Leads encontrados',L.length],['Contatados',L.filter(e=>sold.has(e.id)||['Contatado','Interessado','Cliente'].includes(e.st)).length],['Interessados',L.filter(e=>sold.has(e.id)||['Interessado','Cliente'].includes(e.st)).length],['Com venda concluída',L.filter(e=>sold.has(e.id)).length]];
+ D.innerHTML=`<div class="g"><label>Período<select id="per">${[['1','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['90','Últimos 90 dias'],['m','Este mês'],['y','Este ano'],['c','Personalizado']].map(([k,t])=>`<option value="${k}" ${k==P?'selected':''}>${t}</option>`).join('')}</select></label>${P=='c'?f('de','De',de||I(a),'type="date"')+f('ate','Até',ate||I(b),'type="date"'):''}</div>
+ ${S.vendas.length?'':'<div class="card"><b>Você ainda não registrou nenhuma venda.</b><p>Quando conquistar seu primeiro cliente, registre a venda para acompanhar seus resultados aqui.</p><button class="go" data-new>Registrar primeira venda</button></div>'}
+ <div class="m">Faturamento total no período</div><div class="hero"><b data-n="${c[0]}" data-m="1"></b>${delta(c[0],p[0])}</div>
+ <div class="g">${[['Vendas realizadas',1],['Ticket médio',2],['Clientes conquistados',3]].map(([t,i])=>`<div class="k">${t}<b data-n="${c[i]}" data-m="${i==2?1:''}"></b>${delta(c[i],p[i])}</div>`).join('')}</div>
+ <div class="card c8"><h3>Evolução do faturamento</h3>${seg('g',G,[['d','Diário'],['w','Semanal'],['m','Mensal'],['y','Anual']])}<p></p>${seg('mt',M,[['v','Em R$'],['q','Nº de vendas']])}<div id="ch"></div></div>
+ <div class="card c4"><h3>Funil de conversão</h3><p class="m">Situação atual de todos os leads, sem filtro de período.</p>${fun.map(([t,n])=>`${t}: ${n} (${L.length?Math.round(n/L.length*100):0}%)<div class="tr"><i style="width:${n/(L.length||1)*100}%"></i></div>`).join('')}</div>
+ <div class="card"><h3>Minhas metas do mês</h3>${[['fat','Faturamento (R$)',0],['qtd','Vendas',1],['cli','Novos clientes',2]].map(([k,t,i])=>{const m=S.metas[k],r=m?month[i]/m*100:0,F=v=>i?v:R(v);return`${f('meta_'+k,'Meta: '+t,m||'','inputmode="decimal" data-meta="'+k+'"')}${m?`<div class="m">${F(month[i])} de ${F(m)} (${r.toFixed(0)}%). ${r>=100?'Meta batida!':r>=60?'Falta pouco.':r>0?'Bom começo, siga em frente.':'A próxima venda abre o placar.'}</div><div class="tr"><i style="width:${Math.min(r,100)}%"></i></div>`:''}`}).join('')}</div>
+ <div class="card"><h3>Vendas</h3><button class="go" data-new>Registrar venda</button>${S.vendas.slice().sort((x,y)=>y.data.localeCompare(x.data)).map(x=>`<p>${E(x.cliente)}, ${R(x.valor)}, ${br(x.data)}<br><span class="m">${E(x.servico||'')} ${x.status=='cancelada'?'Cancelada':''} ${x.hist?.length?`(${x.hist.length} alteração(ões))`:''}</span>${x.status=='cancelada'?'':`<br><button data-ed="${x.id}">Editar</button> <button data-can="${x.id}">Cancelar venda</button>`}</p>`).join('')}</div>
+ <div class="card"><h3>Atividade recente</h3>${S.log.slice(0,10).map(x=>`<p><span class="m">${new Date(x.em).toLocaleString('pt-BR')}</span><br>${E(x.t)}</p>`).join('')||'<p class="m">As próximas movimentações aparecem aqui.</p>'}</div>`;
+ D.querySelectorAll('[data-n]').forEach(count);chart(a,b)}
+function form(id,leadId){const x=S.vendas.find(v=>v.id==id)||{},d=$('#dl'),l=S.L[x.lead||leadId];
+ d.innerHTML=`<form id="fv"><h3>${id?'Editar venda':'Registrar venda'}</h3><label>Lead de origem<select id="vl"><option value="">Sem lead</option>${Object.values(S.L).map(e=>`<option value="${E(e.id)}" ${e.id==l?.id?'selected':''}>${E(e.nome)}</option>`).join('')}</select></label>${f('vc','Nome do cliente',x.cliente||l?.nome||'','required')}${f('ve','Empresa',x.empresa||l?.nome||'')}${f('vv','Valor (R$)',x.valor?String(x.valor).replace('.',','):'','required inputmode="decimal"')}${f('vd','Data da venda',x.data||hoje(),`type="date" required max="${hoje()}"`)}${f('vs','Serviço vendido',x.servico||'','required')}${f('vo','Observações',x.obs||'')}<p id="er" role="alert"></p><button class="go">Salvar venda</button> <button type="button" id="fx">Fechar</button></form>`;
+ if(!d.open)d.showModal();$('#fx').onclick=()=>d.close();
+ $('#fv').onsubmit=ev=>{ev.preventDefault();const g=i=>$('#'+i).value.trim(),n={lead:g('vl'),cliente:g('vc'),empresa:g('ve'),valor:num(g('vv')),data:g('vd'),servico:g('vs'),obs:g('vo')};
+  if(!n.cliente||!n.servico||!(n.valor>0)||!n.data||n.data>hoje()){$('#er').textContent='Preencha cliente, serviço, um valor maior que zero e uma data até hoje.';return}
+  if(ok().some(v=>v.id!=id&&v.cliente.toLowerCase()==n.cliente.toLowerCase()&&v.valor==n.valor&&v.data==n.data)){$('#er').textContent='Já existe uma venda deste cliente com o mesmo valor e data.';return}
+  if(id){const{hist,...antes}=x;x.hist=[...hist||[],{em:Date.now(),antes}];Object.assign(x,n);log('Venda editada: '+n.cliente)}else{S.vendas.push({id:uid(),status:'concluida',...n});log(`Venda concluída: ${n.cliente}, ${R(n.valor)}`)}
+  if(n.lead&&S.L[n.lead])S.L[n.lead].st='Cliente';save();d.close();render()}}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const k=t.dataset;
+ if('new'in k)form();if(k.ed)form(k.ed);if(k.sell)form(null,k.sell);
+ if(k.can&&confirm('Cancelar esta venda? Ela continua no histórico.')){const x=S.vendas.find(v=>v.id==k.can);(x.hist||=[]).push({em:Date.now(),antes:{status:x.status}});x.status='cancelada';log('Venda cancelada: '+x.cliente);save();dash()}
+ if(k.g){G=k.g;dash()}if(k.mt){M=k.mt;dash()}});
+document.addEventListener('change',e=>{const t=e.target;if(!t.closest('#dash'))return;
+ if(t.id=='per'){P=t.value;G=P=='y'?'m':'d';dash()}else if(t.id=='de'){de=t.value;dash()}else if(t.id=='ate'){ate=t.value;dash()}else if(t.dataset.meta){const v=num(t.value);S.metas[t.dataset.meta]=v>0?v:0;save();dash()}});
+const abrir=open_;open_=id=>{abrir(id);$('#ok').insertAdjacentHTML('beforebegin',`<button class="go" data-sell="${E(id)}">Registrar venda</button> `)};
+const prev=render;render=function(v=view){prev(v);if(v=='d'){$('#v').insertAdjacentHTML('afterbegin','<section><h2>Visão geral</h2><p class="m">Acompanhe seus resultados e descubra como estão suas vendas.</p><div id="dash"></div></section>');dash()}};
+document.querySelector('[data-v=d]').textContent='Vendas e painel';
+let visto;try{visto=sessionStorage.cacOi}catch{}
+if(S.entrou&&visto)return render('d');
+const h=new Date().getHours(),oi=h>=5&&h<12?'Bom dia':h>=12&&h<18?'Boa tarde':'Boa noite';
+document.body.insertAdjacentHTML('beforeend',`<div id="in" data-lenis-prevent><form><p class="m">${new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p><h1>${oi}${S.entrou?', '+E(S.me):''}!</h1><p>Que bom ter você ${S.entrou?'de volta':'aqui'}. Vamos transformar novas oportunidades em resultados?</p><p class="m">Cada conversa iniciada hoje pode ser a venda de amanhã.</p>${S.entrou?'':'<label for="nm">Qual é o seu nome?</label><input id="nm" required maxlength="40" autocomplete="name">'}<button class="go">Acessar meu painel</button></form></div>`);
+document.querySelector('.w').inert=true;
+if(window.gsap&&!matchMedia('(prefers-reduced-motion:reduce)').matches){gsap.from('#in',{opacity:0,duration:.4});gsap.from('#in form>*',{y:18,opacity:0,duration:.5,stagger:.1,ease:'power3.out',clearProps:'all'})}
+$('#in form').onsubmit=e=>{e.preventDefault();if(!S.entrou){const n=$('#nm').value.trim();if(!n)return;S.me=n;S.entrou=true;save()}try{sessionStorage.cacOi=1}catch{}$('#in').remove();document.querySelector('.w').inert=false;render('d')};
+})();
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{--a:#16A085;--mint:#72D6B1;--mono:'Geist Mono',ui-monospace,monospace}
+body{background:var(--bg);font:14px/1.6 Geist,system-ui,sans-serif;overflow-wrap:break-word}
+.w{grid-template-columns:232px minmax(0,1fr)}nav{padding:24px 14px;background:var(--p)}nav h1{font-size:15px;font-weight:600;color:var(--t);margin:0 10px 24px;letter-spacing:-.01em}
+nav button{display:flex;gap:10px;align-items:center;color:var(--m);padding:9px 10px}nav button.on{color:var(--t)}#ind{background:#222228;border:0;border-radius:6px}
+svg.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+main{width:100%;max-width:1160px;margin:0 auto;padding:40px 32px}
+h2{font-size:30px;font-weight:500;line-height:1.25;letter-spacing:-.025em;margin:0 0 6px}h3{font-size:15px;font-weight:600;line-height:1.4;margin:0 0 14px}.w2{padding-bottom:.12em;margin-bottom:-.12em}
+button,input,select,textarea,.b{border-radius:6px;min-height:40px;background:#222228}input[type=checkbox]{min-height:0}
+.go{background:var(--a);color:#111113}button:hover,.b:hover{border-color:#4a4a55;box-shadow:none}.go:hover{background:var(--mint)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px #16a08540}
+.g{gap:14px;margin-bottom:20px;align-items:end}label{font-size:12px}label>*{margin-top:5px}
+.k,.card,.mk,.stp,dialog{background:var(--p);border:1px solid #2c2c34;border-radius:8px}.k{padding:18px;align-self:stretch;color:var(--m);font-size:12px}.k:hover{border-color:#4a4a55}
+.k b{font:500 26px/1.4 var(--mono);color:var(--t);margin:6px 0}
+.hero{margin:4px 0 24px;gap:14px}.hero b{font:500 clamp(32px,6vw,52px)/1.2 var(--mono);letter-spacing:-.04em}
+#dash{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:16px}#dash>*{grid-column:1/-1;min-width:0}#dash>.c8{grid-column:span 8}#dash>.c4{grid-column:span 4}.card{padding:22px;margin:0 0 16px}.card p{margin:10px 0}
+.seg{display:inline-flex;gap:2px;padding:3px;background:var(--bg);border-radius:8px;max-width:100%}.seg button{min-height:30px;padding:2px 10px;border:0;background:none;color:var(--m);font-size:12px}.seg .on{background:#222228;color:var(--t)}
+#tip{display:inline-block;background:#222228;border:1px solid #2c2c34;border-radius:6px;padding:6px 12px;font:12px var(--mono);color:var(--t)}
+.tr{height:4px;margin:6px 0 14px}.bar{height:4px}progress{height:4px}.s{font-family:var(--mono);font-weight:500}.r{gap:16px;border-radius:6px}.r>div{min-width:0}
+table{border-collapse:collapse;width:100%;font-size:12px}th,td{text-align:left;padding:10px;border-bottom:1px solid #2c2c34;white-space:nowrap}th{color:var(--m);font-weight:500}div:has(>table),#hist{overflow-x:auto}
+dialog{padding:24px;width:min(560px,94vw)}textarea{font-family:inherit}.ok svg{width:48px;height:48px}
+#in{background:var(--bg)}#in form{width:min(460px,100%);text-align:left;gap:16px}#in h1{font-size:40px;font-weight:500;letter-spacing:-.03em}#in input{text-align:left;padding:10px 12px}
+.g:has(>.k){grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}.k b{white-space:nowrap;font-size:24px;letter-spacing:-.03em}
+@media(max-width:900px){#dash>.c8,#dash>.c4{grid-column:1/-1}}
+@media(max-width:700px){.w{display:block}nav{padding:14px 12px;display:flex;gap:4px;overflow-x:auto;position:static}nav h1{display:none}nav button{width:auto;white-space:nowrap;margin:0}main{padding:24px 16px}h2{font-size:25px}#in h1{font-size:32px}}
+</style>
+<script>
+(()=>{const P={h:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',l:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',d:'<path d="M3 3v18h18M7 16v-5M12 16V8M17 16v-3"/>',a:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',k:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',star:'<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.3l6.9-1z"/>',check:'<path d="M20 6 9 17l-5-5"/>'};
+const svg=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+document.querySelectorAll('nav [data-v]').forEach(b=>b.insertAdjacentHTML('afterbegin',svg(b.dataset.v)));
+const put=()=>document.querySelectorAll('i[data-i]').forEach(i=>i.outerHTML=svg(i.dataset.i));new MutationObserver(put).observe(document.body,{childList:true,subtree:true});put();dispatchEvent(new Event('resize'))})();
+</script>
+<script>
+(()=>{const ant=render;render=function(v=view){ant(v);if(v!='d')return;
+$('#v').insertAdjacentHTML('beforeend','<div class="card"><h3>Cópia dos seus dados</h3><p class="m">Leads, vendas e metas ficam só neste navegador e endereço. Baixe uma cópia para guardar ou levar a outro. A chave do Google não entra.</p><button id="bx">Baixar cópia</button> <label>Restaurar cópia<input type="file" id="bi" accept=".json,application/json"></label></div>');
+$('#bx').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({cac:localStorage.cac||null,api:localStorage.cacadorApi||null})],{type:'application/json'}));a.download='copia-cacador.json';a.click()};
+$('#bi').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text()),c=JSON.parse(d.cac);if(!c||!c.L)throw 0;if(!confirm('Substituir os dados deste navegador pelos da cópia?'))return;localStorage.cac=d.cac;if(d.api)localStorage.cacadorApi=d.api;location.reload()}catch{alert('Não consegui ler essa cópia.')}}};
+if(view=='d')render('d')})();
+</script>
+</body></html>
